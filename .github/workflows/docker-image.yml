@@ -14,16 +14,18 @@ jobs:
 
     steps:
     - uses: actions/checkout@v3
-    - name: Build image (tag = PHP major.minor only)
+    - name: Build image (PHP 8.4 as :8.4 and :latest)
       run: |
         docker build . \
-          --tag mikehajj/faster-php:8.4
+          --tag mikehajj/faster-php:8.4 \
+          --tag mikehajj/faster-php:latest
     - name: Login to Docker
       if: github.event_name == 'push'
       run: docker login --username mikehajj --password $docker_pwd
       env:
         docker_pwd: ${{ secrets.DOCKER_PWD }}
-    - name: Push PHP version tag only (never :latest / :noble / :24.04)
+    - name: Push :8.4 and :latest
       if: github.event_name == 'push'
       run: |
         docker push mikehajj/faster-php:8.4
+        docker push mikehajj/faster-php:latest
