@@ -1,11 +1,22 @@
 FROM mikehajj/faster-nginx:latest
 
 RUN echo "Install PHP 8.4 ..."
-RUN apt-get update
-RUN apt-get install -y lsb-release ca-certificates apt-transport-https software-properties-common -y
-RUN add-apt-repository ppa:ondrej/php
-# Refresh indexes after adding the PPA so php8.4 resolves to 8.4.28+ (Nov 2026 advisories / EC-3750)
-RUN apt-get update
+# packages.sury.org (DEB.SURY.ORG) — same publisher as the deprecated Launchpad PPA.
+# Inline setup (no curl|bash). Signed by debsuryorg-archive-keyring.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && curl -fsSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
+ && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
+ && rm -f /tmp/debsuryorg-archive-keyring.deb \
+ && printf '%s\n' \
+      'Types: deb' \
+      'URIs: https://packages.sury.org/php/' \
+      'Suites: noble' \
+      'Components: main' \
+      'Signed-By: /usr/share/keyrings/debsuryorg-archive-keyring.gpg' \
+      > /etc/apt/sources.list.d/php.sources \
+ && apt-get update
+# Refresh indexes so php8.4 resolves to 8.4.29+ (Dec 2026 advisories)
 RUN apt-get install -y php8.4
 RUN apt-get install -y \
     php8.4-bcmath \
@@ -102,8 +113,8 @@ RUN echo "extension=mongodb.so" > /etc/php/8.4/fpm/conf.d/20-mongodb.ini
 RUN echo "listing php modules ..."
 RUN php -m
 
-# EC-3750 + Nov 2026 PHP advisories: final gate — patched runtime (>= 8.4.28)
-RUN php -r '$v = PHP_VERSION; if (version_compare($v, "8.4.28", "<")) { fwrite(STDERR, "PHP $v is below required 8.4.28 (EC-3750)\n"); exit(1);} echo "PHP version gate OK: $v\n";' \
+# Dec 2026 PHP advisories: final gate — patched runtime (>= 8.4.29)
+RUN php -r '$v = PHP_VERSION; if (version_compare($v, "8.4.29", "<")) { fwrite(STDERR, "PHP $v is below required 8.4.29\n"); exit(1);} echo "PHP version gate OK: $v\n";' \
  && php-fpm8.4 -v \
  && php -i | grep -E '^session.upload_progress.enabled' \
  && php -r 'if (ini_get("session.upload_progress.enabled")) { fwrite(STDERR, "session.upload_progress.enabled must be Off (EC-3647)\n"); exit(1);} echo "session.upload_progress.enabled OK\n";'
